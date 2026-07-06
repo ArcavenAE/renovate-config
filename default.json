@@ -1,0 +1,110 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "ArcavenAE org-wide Renovate preset. Publish this file as default.json at the root of the ArcavenAE/renovate-config repository. Repos in the org reference it via extends: ['local>ArcavenAE/renovate-config']. See docs/research/2026-07-05-renovate-adoption.md for the design rationale.",
+    "Note: Some fields (baseBranches, npm-only rules) are documented in comments here for reference but not applied globally — they belong in per-repo renovate.json overrides. See the gitflow example in docs/renovate/README.md."
+  ],
+  "extends": [
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":configMigration",
+    ":dependencyDashboard",
+    "group:allNonMajor",
+    "schedule:earlyMondays"
+  ],
+  "timezone": "UTC",
+  "labels": ["dependencies"],
+  "prConcurrentLimit": 5,
+  "prHourlyLimit": 2,
+  "rebaseWhen": "conflicted",
+  "minimumReleaseAge": "4 days",
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "minimumReleaseAge": "0 days",
+    "schedule": ["at any time"],
+    "labels": ["dependencies", "security"],
+    "prCreation": "immediate"
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["before 4am on monday"],
+    "commitMessageAction": "refresh"
+  },
+  "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
+  "packageRules": [
+    {
+      "description": "Never automerge major updates — always require human review",
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "labels": ["dependencies", "breaking-change"]
+    },
+    {
+      "description": "GitHub Actions: group all non-major action updates into one PR",
+      "matchManagers": ["github-actions"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "StepSecurity actions: kept in their own group since we treat them as a security bundle",
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": ["step-security/**"],
+      "groupName": "step-security actions"
+    },
+    {
+      "description": "Cargo patch updates: batched",
+      "matchManagers": ["cargo"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "cargo patch updates"
+    },
+    {
+      "description": "gomod patch updates: batched",
+      "matchManagers": ["gomod"],
+      "matchUpdateTypes": ["patch"],
+      "groupName": "gomod patch updates"
+    },
+    {
+      "description": "Rust toolchain updates (rust-toolchain files or comments): open individual PRs — surfacing a toolchain bump matters",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["rust"],
+      "groupName": null
+    },
+    {
+      "description": "Renovate itself (should we ever self-host): ignored by convention — Mend manages it",
+      "matchPackageNames": ["renovate"],
+      "enabled": false
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "EXAMPLE 1 — Tool-version pins in GitHub Actions workflow env: blocks. Put a comment '# renovate: datasource=<x> depName=<y> [versioning=<z>]' immediately above an env: KEY: value line, and Renovate will bump the value.",
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/.*\\.ya?ml$/"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?\\s+\\S+?:\\s*[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "EXAMPLE 2 — Shell script pins. Comment '# renovate: datasource=... depName=... [versioning=...]' above a FOO_VERSION=x.y.z assignment.",
+      "managerFilePatterns": ["/\\.sh$/", "/\\.bash$/", "/^scripts\\//"],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?\\s+\\S+?_VERSION=[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    },
+    {
+      "customType": "regex",
+      "description": "EXAMPLE 3 — Dockerfile ENV/ARG pins. Only fires if any repo adds a Dockerfile; harmless when absent.",
+      "managerFilePatterns": [
+        "/(^|/|\\.)Dockerfile$/",
+        "/(^|/)Dockerfile\\.[^/]*$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z-]+?)(?: depName=(?<depName>.+?))?(?: packageName=(?<packageName>.+?))?(?: versioning=(?<versioning>[a-z-]+?))?\\s(?:ENV|ARG) .+?_VERSION=[\"']?(?<currentValue>[^\"'\\s]+)[\"']?"
+      ],
+      "versioningTemplate": "{{#if versioning}}{{{versioning}}}{{else}}semver{{/if}}"
+    }
+  ]
+}
