@@ -29,7 +29,8 @@
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": ["before 4am on monday"],
-    "commitMessageAction": "refresh"
+    "commitMessageAction": "refresh",
+    "minimumReleaseAge": null
   },
   "postUpdateOptions": ["gomodTidy", "gomodUpdateImportPaths"],
   "packageRules": [
